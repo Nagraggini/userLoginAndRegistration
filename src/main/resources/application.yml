@@ -1,0 +1,41 @@
+server:
+  port: 8088
+
+  # PostgreSQL hozzáférés
+spring:
+  application:
+    name: userLoginAndRegistration
+  web:
+    error:
+      include-message: always
+      include-binding-errors: always
+
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: email@gmail.com
+    password: password
+    protocol: smtp
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+  datasource:
+    password: postgres
+    # Megadjuk, hogy hol található az adatbázis. Adatbázis neve: registration
+    # Lehet, hogy 5433-as a portja.
+    url: jdbc:postgresql://localhost:5432/registration
+    username: postgres
+
+  # Megadjuk, hogy milyen módon kommunikáljon az adatbázis és a springboot.
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+    show-sql: true
