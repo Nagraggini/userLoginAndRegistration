@@ -1,0 +1,1 @@
+DELETE FROM public.my_app_user;
