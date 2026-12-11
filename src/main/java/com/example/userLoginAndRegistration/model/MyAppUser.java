@@ -41,9 +41,8 @@ public class MyAppUser {
         private String verificationToken;
         private boolean isVerified;
 
-        public String getVerficationToken() {
-                return verificationToken;
-        }
+        @Column(name = "reset_token")
+        private String resetToken;
 
         public boolean isVerified() {
                 return isVerified;

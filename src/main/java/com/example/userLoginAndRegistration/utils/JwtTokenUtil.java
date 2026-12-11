@@ -1,56 +1,68 @@
+
 package com.example.userLoginAndRegistration.utils;
 
+import java.util.Date;
+import java.util.Base64;
+
+import javax.crypto.SecretKey;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-/*
-import io.jsonwebtoken.JwtParser;
+
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
-import io.jsonwebtoken.security.Keys;
-*/
 
 @Component
 public class JwtTokenUtil {
 
-    /*
-     * private final static SecretKey SECRET_KEY =
-     * Keys.secretKeyFor(SignatureAlgorithm.HS256);
-     * private final static long EXPIRATION_TIME = 86400000;
-     * 
-     * public static String generateToken(String email) {
-     * return Jwts.builder()
-     * .setSubject(email)
-     * .setIssuedAt(new Date())
-     * .setExpiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
-     * .signWith(SECRET_KEY, SignatureAlgorithm.HS256)
-     * .compact();
-     * }
-     * 
-     * public boolean validateToken(String token) {
-     * return !isTokenExpired(token);
-     * }
-     * 
-     * public String extractEmail(String token) {
-     * JwtParser jwtParser = Jwts.parserBuilder()
-     * .setSigningKey(SECRET_KEY)
-     * .build();
-     * 
-     * return jwtParser.parseClaimsJws(token)
-     * .getBody()
-     * .getSubject();
-     * }
-     * 
-     * private boolean isTokenExpired(String token) {
-     * return extractExpiration(token).before(new Date());
-     * }
-     * 
-     * private Date extractExpiration(String token) {
-     * JwtParser jwtParser = Jwts.parserBuilder()
-     * .setSigningKey(SECRET_KEY)
-     * .build();
-     * 
-     * return jwtParser.parseClaimsJws(token)
-     * .getBody()
-     * .getExpiration();
-     * }
+    private final SecretKey secretKey;
+
+    // 24 óráig érvényes.
+    private static final long EXPIRATION_TIME = 86400000L;
+
+    public JwtTokenUtil(@Value("${jwt.secret}") String secret) {
+        this.secretKey = io.jsonwebtoken.security.Keys.hmacShaKeyFor(
+                Base64.getDecoder().decode(secret));
+    }
+
+    /**
+     * Token generálás.
      */
+    public String generateToken(String email) {
+        return Jwts.builder()
+                .setSubject(email)
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
+                .signWith(secretKey)
+                .compact();
+    }
+
+    /**
+     * Régi vagy érvénytelen token ellenőrzése.
+     */
+    public boolean validateToken(String token) {
+        try {
+            Jwts.parserBuilder()
+                    .setSigningKey(secretKey)
+                    .build()
+                    .parseClaimsJws(token);
+
+            return true;
+
+        } catch (JwtException | IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    /**
+     * A megfelelő felhasználó megtalálásához.
+     */
+    public String extractEmail(String token) {
+        return Jwts.parserBuilder()
+                .setSigningKey(secretKey)
+                .build()
+                .parseClaimsJws(token)
+                .getBody()
+                .getSubject();
+    }
 }

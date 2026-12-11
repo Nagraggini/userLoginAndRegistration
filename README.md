@@ -594,7 +594,96 @@ SecurityConfig osztály módosítása:
 })
 ```
 
-# JWT
+# Email validáció, elfelejtett jelszó és JWT Token
+
+## Email validáció
+
+### Módosítjuk a modelt
+
+A MyAppUser osztályt ki kell egészíteni email validációval és jelszó reset beállítással.
+
+- verificationtoken
+- isverified
+- resettoken
+
+Ha valaki regisztrál az oldalra, akkor a backend készít egy egyedi tokent a számára. A tokent az adatbázisban tároljuk el és kiküldjük emailben. Pl.: http://domain.com/token=abcefg
+Amikor a felhazsnáló rákattint a linkre, akkor az applikáció megkapja a token az urlből és lecsekkolja, hogy szerepel-e a token az adatbázisban. Ha egyezik a token, akkor a fiók validált lesz (isverified=true).
+
+MyAppUser osztályt egészítsd ki ezekkel:
+
+```java
+private String verificationToken;
+        private boolean isVerified;
+
+        @Column(name = "reset_token")
+        private String resetToken;
+
+        public boolean isVerified() {
+                return isVerified;
+        }
+```
+
+### Email validáció beállítása
+
+Nem lehet, majd hamis email címmel regisztrálni.
+
+MyAppUserRepository interfészben kell ezt megadni első körben:
+
+```java
+    MyAppUser findByEmail(String email);
+```
+
+RegistrationController osztályt kell ehhez módosítani.
+
+Az application.yml fájlt ki kell egészíteni ezzel:
+
+```yml
+mail:
+  host: smtp.gmail.com
+  port: 587
+  username: ${MAIL_USERNAME}
+  password: ${MAIL_PASSWORD}
+  protocol: smtp
+  properties:
+    mail:
+      smtp:
+        auth: true
+        starttls:
+          enable: true
+```
+
+Nem mindegy, hogy hova másolod és a behúzások is számítanak.
+
+TLS-t beállítjuk.
+
+TLS: E-mail verifikációnál (e-mail-címek valódiságának ellenőrzésénél) a TLS (Transport Layer Security) egy biztonsági protokoll, amely titkosítja a kapcsolatot az ellenőrzést végző rendszer és a címzett levelezőszervere között.
+
+#### smtp gmail beállítása
+
+Kell egy gmail-es fiók.
+
+https://myaccount.google.com/
+Kapcsold be rajta a kétlépcsős azonosítást.
+
+Alkalmazásjelszavak
+
+Add meg az alkalmazás nevét.
+Utána látni fogsz egy jelszót.
+
+Hozd létre a .env fájlt a projekt gyökerében:
+
+```.env
+MAIL_USERNAME=sajat.cimed@gmail.com
+MAIL_PASSWORD=a16karakteresjelszo
+```
+
+Add hozzá a .gitignore fájlhoz, hogy véletlenül se töltsd fel GitHubra: .env
+
+## Elfelejtett jelszó
+
+Hozzunk létre egy service package-t benne egy EmailService osztállyal.
+
+## JWT
 
 Mi az a JWT?
 A JWT egy digitális token, amely igazolja, hogy egy felhasználó sikeresen hitelesítette magát.
@@ -616,3 +705,43 @@ Ez azt jelenti, hogy:
 - Több alkalmazáspéldány esetén eltérő kulcsok keletkezhetnek.
 
 Éles alkalmazásban a kulcsot konfigurációból, például környezeti változóból kell betölteni.
+
+pom.xml-t egészítsd ki:
+
+```xml
+<!-- JWT API -->
+<dependency>
+    <groupId>io.jsonwebtoken</groupId>
+    <artifactId>jjwt-api</artifactId>
+    <version>0.11.5</version>
+</dependency>
+
+<!-- JWT implementáció -->
+<dependency>
+    <groupId>io.jsonwebtoken</groupId>
+    <artifactId>jjwt-impl</artifactId>
+    <version>0.11.5</version>
+    <scope>runtime</scope>
+</dependency>
+
+<!-- JWT JSON feldolgozás -->
+<dependency>
+    <groupId>io.jsonwebtoken</groupId>
+    <artifactId>jjwt-jackson</artifactId>
+    <version>0.11.5</version>
+    <scope>runtime</scope>
+</dependency>
+```
+
+Az application.yml fájlt ki kell egészíteni ezzel:
+
+```yml
+# JWT beállítások
+jwt:
+  secret: ${JWT_SECRET}
+```
+
+Terminálba: `mvn clean install`
+A utils package-be hozd létre a JwtTokenUtil osztályt. Ez lesz a biztosági réteg (security layer).
+
+controller package-ben hozd létre a VerificationController osztályt.
