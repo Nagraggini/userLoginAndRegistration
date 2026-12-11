@@ -1,3 +1,4 @@
+
 package com.example.userLoginAndRegistration.controller;
 
 import org.springframework.http.HttpStatus;
@@ -9,66 +10,86 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.example.userLoginAndRegistration.model.MyAppUser;
 import com.example.userLoginAndRegistration.model.MyAppUserRepository;
-
 import com.example.userLoginAndRegistration.service.EmailService;
 import com.example.userLoginAndRegistration.utils.JwtTokenUtil;
 
-@RestController // Az osztály HTTP-kéréseket kezel.
+@RestController
 public class RegistrationController {
 
-    private PasswordEncoder passwordEncoder;
-    // private final EmailService emailService;
-
+    private final PasswordEncoder passwordEncoder;
     private final MyAppUserRepository myAppUserRepository;
-
-    private EmailService emailService;
+    private final EmailService emailService;
+    private final JwtTokenUtil jwtTokenUtil;
 
     public RegistrationController(
             MyAppUserRepository myAppUserRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            EmailService emailService,
+            JwtTokenUtil jwtTokenUtil) {
 
         this.myAppUserRepository = myAppUserRepository;
         this.passwordEncoder = passwordEncoder;
+        this.emailService = emailService;
+        this.jwtTokenUtil = jwtTokenUtil;
     }
 
     /**
-     * Ez azt jelenti, hogy a Controller a következő HTTP-kérést fogadja:
      * POST /req/signup
-     * Content-Type: application/json
+     * Új felhasználó regisztrációja.
      */
     @PostMapping(value = "/req/signup", consumes = "application/json")
-    // A @RequestBody segítségével a Spring ezt automatikusan átalakítja egy
-    // MyAppUser Java objektummá.
     public ResponseEntity<String> createUser(@RequestBody MyAppUser user) {
 
         MyAppUser existingAppUser = myAppUserRepository.findByEmail(user.getEmail());
 
-        // Lecsekkoljuk, hogy szerepel-e már az email cím.
+        // Ellenőrizzük, hogy létezik-e már az e-mail-cím.
         if (existingAppUser != null) {
+
             if (existingAppUser.isVerified()) {
-                return new ResponseEntity<>("User already exist and verified", HttpStatus.BAD_REQUEST);
+                return new ResponseEntity<>(
+                        "User already exists and verified",
+                        HttpStatus.BAD_REQUEST);
             } else {
-                // Új token beállítása.
-                String verificationToken = JwtTokenUtil.generateToken(existingAppUser.getEmail());
+
+                // Új megerősítő token generálása.
+                String verificationToken = jwtTokenUtil.generateToken(existingAppUser.getEmail());
+
                 existingAppUser.setVerificationToken(verificationToken);
                 myAppUserRepository.save(existingAppUser);
-                // Send Email Code
-                emailService.sendVerificationEmail(existingAppUser.getEmail(), verificationToken);
-                // Így nem kell új email címmel a felhasználónak.
-                return new ResponseEntity<>("Verification Email resent, Check your inbox", HttpStatus.OK);
+
+                // Megerősítő e-mail újraküldése.
+                emailService.sendVerificationEmail(
+                        existingAppUser.getEmail(), verificationToken);
+
+                return new ResponseEntity<>(
+                        "Verification email resent. Check your inbox.",
+                        HttpStatus.OK);
             }
         }
+
+        // Ellenőrizzük, hogy létezik-e már a felhasználónév.
+        if (myAppUserRepository.findByUsername(user.getUsername()).isPresent()) {
+            return new ResponseEntity<>(
+                    "Username already exists!",
+                    HttpStatus.BAD_REQUEST);
+        }
+
+        // Új felhasználó jelszavának BCrypt-kódolása.
         user.setPassword(passwordEncoder.encode(user.getPassword()));
 
-        String verificationToken = JwtTokenUtil.generateToken(existingAppUser.getEmail());
+        // Megerősítő token generálása.
+        String verificationToken = jwtTokenUtil.generateToken(user.getEmail());
+
         user.setVerificationToken(verificationToken);
 
         myAppUserRepository.save(user);
 
-        // Send Email Code
-        emailService.sendVerificationEmail(user.getEmail(), verificationToken);
+        // Megerősítő e-mail küldése.
+        emailService.sendVerificationEmail(
+                user.getEmail(), verificationToken);
 
-        return new ResponseEntity<>("Registration successfull! Please Verify ypur Email", HttpStatus.OK);
+        return new ResponseEntity<>(
+                "Registration successful! Please verify your email.",
+                HttpStatus.CREATED);
     }
-
 }

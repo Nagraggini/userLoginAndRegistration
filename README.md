@@ -675,6 +675,7 @@ Hozd létre a .env fájlt a projekt gyökerében:
 ```.env
 MAIL_USERNAME=sajat.cimed@gmail.com
 MAIL_PASSWORD=a16karakteresjelszo
+JWT_SECRET=KESOBB_LESZ ERROL_ SZO
 ```
 
 Add hozzá a .gitignore fájlhoz, hogy véletlenül se töltsd fel GitHubra: .env
@@ -733,6 +734,17 @@ pom.xml-t egészítsd ki:
 </dependency>
 ```
 
+JWT token generáláse PowerShell-ben:
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+```
+
+A .env fájlba másold be a generált kulcsot.
+
 Az application.yml fájlt ki kell egészíteni ezzel:
 
 ```yml
@@ -745,3 +757,47 @@ Terminálba: `mvn clean install`
 A utils package-be hozd létre a JwtTokenUtil osztályt. Ez lesz a biztosági réteg (security layer).
 
 controller package-ben hozd létre a VerificationController osztályt.
+
+# Debugging
+
+Ezek az osztályok ki lettek javítva:
+RegistrationController
+VerificationController
+MyAppUser
+MyAppUserRepository
+JwtTokenUtil
+
+Terminálba: `mvn clean compile`
+
+Env fájl betöltése PowerShellből:
+
+Navigálj el a projekt mappáig.
+
+```powershell
+Get-Content .env | ForEach-Object {
+    if ($_ -match '^\s*([^#][^=]*)=(.*)$') {
+        $name = $matches[1].Trim()
+        $value = $matches[2].Trim()
+        [Environment]::SetEnvironmentVariable($name, $value, "Process")
+    }
+}
+```
+
+Ellenőrzés:
+
+```powershell
+$env:MAIL_USERNAME
+$env:MAIL_PASSWORD
+$env:JWT_SECRET
+```
+
+Majd ugyanebben a PowerShell-ablakban indítsd:
+`mvn spring-boot:run`
+
+pgAdmin-ban:
+
+Tábla adatainak kilistázása:
+
+```sql
+SELECT * FROM my_app_user;
+```

@@ -1,6 +1,6 @@
+
 package com.example.userLoginAndRegistration.controller;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,26 +14,58 @@ import com.example.userLoginAndRegistration.utils.JwtTokenUtil;
 @RestController
 public class VerificationController {
 
-    private MyAppUserRepository myAppUserRepository;
+    private final MyAppUserRepository myAppUserRepository;
+    private final JwtTokenUtil jwtUtil;
 
-    private JwtTokenUtil jwtUtil;
+    public VerificationController(
+            MyAppUserRepository myAppUserRepository,
+            JwtTokenUtil jwtUtil) {
 
-    @GetMapping("/req/signup/verify")
-    public ResponseEntity verifyEmail(@RequestParam("token") String token) {
-        String emailString = jwtUtil.extractEmail(token);
-        MyAppUser user = myAppUserRepository.findByEmail(emailString);
-        if (user == null || user.getVerficationToken() == null) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Token Expired!");
-        }
-
-        if (!jwtUtil.validateToken(token) || !user.getVerficationToken().equals(token)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Token Expired!");
-        }
-        user.setVerficationToken(null);
-        user.setVerified(true);
-        myAppUserRepository.save(user);
-
-        return ResponseEntity.status(HttpStatus.CREATED).body("Email successfully verified!");
+        this.myAppUserRepository = myAppUserRepository;
+        this.jwtUtil = jwtUtil;
     }
 
+    /**
+     * GET /req/signup/verify?token=...
+     * E-mail-cím megerősítése.
+     */
+    @GetMapping("/req/signup/verify")
+    public ResponseEntity<String> verifyEmail(
+            @RequestParam("token") String token) {
+
+        // Először ellenőrizzük a tokent.
+        if (!jwtUtil.validateToken(token)) {
+            return ResponseEntity
+                    .status(HttpStatus.FORBIDDEN)
+                    .body("Token expired or invalid!");
+        }
+
+        // E-mail-cím kinyerése a tokenből.
+        String emailString = jwtUtil.extractEmail(token);
+
+        MyAppUser user = myAppUserRepository.findByEmail(emailString);
+
+        if (user == null || user.getVerificationToken() == null) {
+            return ResponseEntity
+                    .status(HttpStatus.FORBIDDEN)
+                    .body("Token expired or invalid!");
+        }
+
+        // Ellenőrizzük, hogy a token megegyezik-e az adatbázisban tárolttal.
+        if (!user.getVerificationToken().equals(token)) {
+            return ResponseEntity
+                    .status(HttpStatus.FORBIDDEN)
+                    .body("Token expired or invalid!");
+        }
+
+        // Sikeres megerősítés.
+        user.setVerificationToken(null);
+        user.setVerified(true);
+
+        myAppUserRepository.save(user);
+
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body("Email successfully verified!");
+    }
 }
